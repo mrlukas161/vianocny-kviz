@@ -187,7 +187,8 @@ function skusOpakovane(fn,n,pauza){return fn().catch(function(e){if(n<=0)throw e
 
 /* ======================= MOBIL (hrac) ======================= */
 function hrac(){
-  var NAME='',SID='',posl=null,ME=null,RKR=null,offs=0,vz=[],odp={},spojene=true,sig='',lastP=0,lastI=0,chybaHry=false;
+  var NAME='',SID='',posl=null,ME=null,RKR=null,offs=0,vz=[],odp={},spojene=true,sig='',lastP=0,lastI=0,chybaHry=false,lastNow=0,lastNowT=Date.now(),bez=false,bezCh=false;
+  var BEZTXT='<div class="pasik" style="background:rgba(0,0,0,.35);font-weight:400;font-size:.85rem;opacity:.85">⏸ Centrála sa chvíľu neozýva – počkaj, hra pokračuje.</div>';
   var app=$('app'),DID='';
   var OBS='Toto meno je už obsadené, zvoľ iné.';
   try{DID=localStorage.getItem('vk_did')||''}catch(e){}
@@ -253,6 +254,8 @@ function hrac(){
       if(s.f==='n'&&s.nsid){/* nova hra - sledujeme ju */
         SID=s.nsid;urlHra(SID);
         posl=null;ME=null;RKR=null;odp={};T=null;sig='';vz=[];lastP=0;app.innerHTML='';return}
+      if(s.now!==lastNow){lastNow=s.now;lastNowT=Date.now()}
+      var bz=Date.now()-lastNowT>10000;if(bz!==bez){bez=bz;bezCh=true;sig=''}
       if(Date.now()-lastP>5000){lastP=Date.now();putP().catch(function(){lastP=0})}
       var a=m[S+':a:'+(posl&&posl.f==='q'?posl.qi:-1)+':'+KK()];
       if(a&&posl&&posl.f==='q'&&odp[posl.qi]===undefined&&a.a>=0)odp[posl.qi]=a.a;
@@ -267,7 +270,7 @@ function hrac(){
   function kresli(){
     var s=posl,h='',sg;
     if(!s)return;
-    var pas=spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>';
+    var pas=(spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>')+(bez?BEZTXT:'');
     var uz=(odp[s.qi]!==undefined);
     sg=[s.f,s.qi,uz,odp[s.qi],spojene,s.f==='r'||s.f==='e'?JSON.stringify(moje()):'',s.f==='l'?(s.cnt||0):''].join('|');
     if(sg===sig){return}sig=sg;
@@ -310,14 +313,14 @@ function hrac(){
     sig='';var ch=false;
     if(!T){T={qi:-1,view:''};ch=true}
     if(rk){var a=rk.split(',');RK=[+a[0],+a[1],+a[2]]}
-    T.lim=s.lim;T.N=s.n;
+    T.lim=s.lim;T.N=s.n;if(bezCh){bezCh=false;ch=true}
     if(me&&me.st&&adoptT(me))ch=true;
     if(s.f==='te'){T.end=true;if(T.view!=='e'){T.view='e';ch=true}}
     if(ch||!$('app').firstChild)renderT();
   }
   function rkText(){if(!RK)return '';return RK[1]>0?('Si na '+RK[0]+'. mieste z '+RK[2]+' · '+RK[1]+' b.'):'Zatiaľ bez bodov'}
   function renderT(){
-    var pas=spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>',h='',c=T.cur,i;
+    var pas=(spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>')+(bez?BEZTXT:''),h='',c=T.cur,i;
     lastSp=spojene;
     var hl='<div class="hlava"><span>👤 '+esc(NAME)+'</span><span>'+(T.view==='e'||T.view===''?'':'Otázka '+(T.qi+1)+'/'+T.N)+'</span><span class="cas" id="cs"></span></div>';
     if(T.view===''){h='<div class="stred"><div class="velke">⏳</div><div class="karta velke">Pripájam sa…</div></div>'}
