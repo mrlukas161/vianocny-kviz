@@ -188,7 +188,10 @@ function skusOpakovane(fn,n,pauza){return fn().catch(function(e){if(n<=0)throw e
 /* ======================= MOBIL (hrac) ======================= */
 function hrac(){
   var NAME='',SID='',posl=null,ME=null,RKR=null,offs=0,vz=[],odp={},spojene=true,sig='',lastP=0,lastI=0,chybaHry=false;
-  var app=$('app');
+  var app=$('app'),DID='';
+  var OBS='Toto meno je už obsadené, zvoľ iné.';
+  try{DID=localStorage.getItem('vk_did')||''}catch(e){}
+  if(!DID){DID=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8)+Date.now().toString(36);try{localStorage.setItem('vk_did',DID)}catch(e){}}
   try{NAME=localStorage.getItem('vk_meno')||''}catch(e){}
   try{var mm=/[?&]hra=([^&#]*)/.exec(location.search);if(mm)SID=decodeURIComponent(mm[1]).trim().toLowerCase().replace(/[^a-z0-9]/g,'')}catch(e){}
   function urlHra(x){try{var q=location.search.replace(/^\?/,'').split('&').filter(function(y){return y&&y.indexOf('hra=')!==0});if(x)q.push('hra='+x);history.replaceState(null,'',location.pathname+(q.length?'?'+q.join('&'):''))}catch(e){}}
@@ -218,15 +221,25 @@ function hrac(){
   }
   var bezi=0;
   function pripoj(){
-    sig='';chybaHry=false;lastP=0;var id=++bezi;
-    dbGet(qIn([SID+':state'])).then(function(r){
-      if(!r.length){kod('Hru s kódom „'+esc(SID)+'“ som nenašiel. Skontroluj kód.');return}
-      poll(id)}).catch(function(){uvod('Nepodarilo sa pripojiť (internet alebo databáza). Skús znova.')});
+    sig='';chybaHry=false;lastP=0;var id=++bezi,pid=SID+':p:'+KK();
+    dbGet(qIn([SID+':state',pid])).then(function(rows){
+      var m={};rows.forEach(function(r){m[r.id]=r.v});
+      var st=m[SID+':state'];
+      if(!st){kod('Hru s kódom „'+esc(SID)+'“ som nenašiel. Skontroluj kód.');return}
+      if(st.now){vz=[st.now-Date.now()];offs=vz[0]}
+      var p=m[pid];
+      if(p&&p.d&&p.d!==DID&&now()-p.ts<25000){uvod(OBS);return}
+      /* prvy zapis vyhrava: ak riadok neexistuje, zapisujeme s ignore-duplicates a overime, kto vyhral */
+      return dbPut(riadok(pid,{n:NAME,ts:now(),d:DID},now()),!p).then(function(){return new Promise(function(ok){setTimeout(ok,p?600:350)})})
+        .then(function(){return dbGet(qIn([pid]))}).then(function(r){
+          var q=r[0]&&r[0].v;if(q&&q.d!==DID){uvod(OBS);return}
+          if(id!==bezi)return;lastP=Date.now();poll(id)})
+    }).catch(function(){uvod('Nepodarilo sa pripojiť (internet alebo databáza). Skús znova.')});
   }
-  function putP(){return dbPut(riadok(SID+':p:'+KK(),{n:NAME,ts:now()},now()))}
+  function putP(){return dbPut(riadok(SID+':p:'+KK(),{n:NAME,ts:now(),d:DID},now()))}
   function poll(id){
     if(id!==bezi)return;
-    var S=SID,ids=[S+':state',S+':me:'+KK(),S+':rk:'+KK()];
+    var S=SID,ids=[S+':state',S+':me:'+KK(),S+':rk:'+KK(),S+':p:'+KK()];
     if(posl&&posl.f==='q'&&odp[posl.qi]===undefined)ids.push(S+':a:'+posl.qi+':'+KK());
     dbGet(qIn(ids)).then(function(rows){
       if(id!==bezi)return;
@@ -235,6 +248,8 @@ function hrac(){
       if(!spojene){spojene=true;lastP=0}
       if(!s){posl=null;sig='';app.innerHTML='<div class="m"><div class="stred"><div class="karta velke">Hra sa skončila alebo kód nesedí.</div><button class="btn" onclick="ZMENKOD()">Zadať kód znova</button></div></div>';return}
       if(s.now){vz.push(s.now-Date.now());if(vz.length>20)vz.shift();offs=Math.max.apply(null,vz)}
+      var pp=m[S+':p:'+KK()];
+      if(pp&&pp.d&&pp.d!==DID&&now()-pp.ts<25000){bezi++;posl=null;T=null;sig='';uvod(OBS);return}
       if(s.f==='n'&&s.nsid){/* nova hra - sledujeme ju */
         SID=s.nsid;urlHra(SID);
         posl=null;ME=null;RKR=null;odp={};T=null;sig='';vz=[];lastP=0;app.innerHTML='';return}
