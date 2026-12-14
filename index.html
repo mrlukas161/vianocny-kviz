@@ -145,6 +145,35 @@ h1,h2{margin:0}
 .t5{gap:1vh}.tr{display:flex;gap:.8vw;align-items:flex-start;font-size:clamp(.8rem,1.25vw,1.25rem);line-height:1.2}
 .tr .tq{flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}.tr .tp{font-weight:900;color:#ff9b9b;min-width:4ch;text-align:right}.tr .tn{color:var(--zla);font-weight:800}
 
+.fit{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%}
+.mena span.fit{max-width:42vw}.hraci span.fit{max-width:15vw}
+.stlp .meno.fit{max-width:100%}.m .hlava span.fit{max-width:62%}
+
+.prav{margin-top:1.2vh;font-size:clamp(.85rem,1.45vw,1.45rem);background:rgba(0,0,0,.3);border:2px solid rgba(249,195,61,.5);border-radius:14px;padding:.8vh 1.2vw;line-height:1.3;font-weight:500}
+.prav b{color:var(--zla)}
+.m .hint{font-size:.95rem;opacity:.85;margin:.4em 0 0}
+.m .pravm{font-size:.9rem;text-align:left;border:1px solid rgba(249,195,61,.45);border-radius:12px;padding:8px 12px;background:rgba(0,0,0,.22);line-height:1.35}
+.m .pravm b{color:var(--zla)}.m .sm{font-size:1rem;margin:.5em 0 0;opacity:.95}
+.lobby{min-height:0;overflow:hidden;align-items:stretch}
+.lobby>div:nth-child(2){display:flex;flex-direction:column;min-height:0}
+.mena{flex:1;min-height:0;max-height:none!important;-webkit-mask-image:linear-gradient(#000 85%,transparent);mask-image:linear-gradient(#000 85%,transparent)}
+.m .stred>.velke{text-align:center}
+
+.m .hlava{gap:8px}.m .hlava span.fit{max-width:50%}
+
+#snd{position:fixed;right:10px;bottom:10px;z-index:8;width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(249,195,61,.5);font-size:20px;line-height:1;padding:0}
+@media (prefers-reduced-motion:reduce){#snow{display:none}.stlp .meno,.stlp .med{animation:none;opacity:1}.stlp .blok{animation:none;height:var(--v)}.so.spravne{animation:none}.mena span{animation:none}}
+.s{padding-bottom:5.5vh}
+
+body.roh .hraci,body.roh .dno,body.roh .zal,body.roh .reb2,body.roh .hist{margin-right:16.5vw}
+body.roh .race{margin-right:16.5vw}
+.m{padding-bottom:64px}
+#menu .mal{background:rgba(0,0,0,.5)}
+#roh{max-width:15vw}#roh #adr2{word-break:break-all;line-height:1.15}
+.stlp .meno{margin-bottom:.8vh}
+#snd{width:36px;height:36px;font-size:17px}
+@media (max-height:700px){.m{padding:10px 12px 56px;gap:8px}.m .velke{font-size:1.6rem}.m .stred>div[style*="4rem"]{font-size:2.6rem!important}.m .stred>div[style*="6rem"]{font-size:3.4rem!important}.m .karta{padding:10px}.m .btn{padding:10px;font-size:1.2rem}.m .stred{gap:8px}.m .mq{font-size:1.1rem}}
+
 </style>
 </head>
 <body>
@@ -165,7 +194,7 @@ var DB_URL='https://ddoasvkhspmzhwfydmzp.supabase.co';
 var DB_KEY='sb_publishable_FE4lH74gKFm6HDmTQJd9Uw_XzC25H6t';
 
 var SID_ABC='abcdefghjkmnpqrstuvwxyz23456789';
-function novySid(){var s='',i;for(i=0;i<4;i++)s+=SID_ABC.charAt(Math.floor(Math.random()*SID_ABC.length));return s}
+function novySid(){var s='',i;do{s='';for(i=0;i<5;i++)s+=SID_ABC.charAt(Math.floor(Math.random()*SID_ABC.length))}while(s==='arch');return s}
 /* kluc mena -> bezpecny text (len a-z, 0-9, _) */
 function kn(k){var o='',i,c;for(i=0;i<k.length;i++){c=k.charAt(i);if(/[a-z0-9]/.test(c))o+=c;else o+='_'+k.charCodeAt(i).toString(16)+'_'}return o}
 function iso(ms){return new Date(ms).toISOString()}
@@ -178,6 +207,7 @@ function dbPut(rows,ignore){
   return fetch(DB_URL+'/rest/v1/kv',{method:'POST',headers:{'apikey':DB_KEY,'Content-Type':'application/json','Prefer':'resolution='+(ignore?'ignore-duplicates':'merge-duplicates')+',return=minimal'},body:JSON.stringify(rows)}).then(dbCheck);
 }
 function dbDel(vzor){
+  if(/^arch/i.test(vzor))return Promise.resolve(); /* archiv hier sa nikdy nemaze */
   return fetch(DB_URL+'/rest/v1/kv?id=like.'+encodeURIComponent(vzor),{method:'DELETE',headers:{'apikey':DB_KEY,'Prefer':'return=minimal'}}).then(dbCheck);
 }
 function qLike(vzor,extra){return 'id=like.'+encodeURIComponent(vzor)+(extra?'&'+extra:'')}
@@ -185,17 +215,55 @@ function qIn(ids){return 'id=in.'+encodeURIComponent('('+ids.map(function(x){ret
 function riadok(id,v,ms){return {id:id,v:v,t:iso(ms||Date.now())}}
 function skusOpakovane(fn,n,pauza){return fn().catch(function(e){if(n<=0)throw e;return new Promise(function(ok){setTimeout(ok,pauza||800)}).then(function(){return skusOpakovane(fn,n-1,pauza)})})}
 
+/* ======================= dlhe mena: automaticke zmensenie pisma ======================= */
+function fitEl(e){e.style.fontSize='';if(e.scrollWidth<=e.clientWidth+1)return;var fs=parseFloat(getComputedStyle(e).fontSize),min=fs*0.55,f=fs,i;
+  for(i=0;i<5&&e.scrollWidth>e.clientWidth+1&&f>min;i++){f=Math.max(min,f*e.clientWidth/e.scrollWidth*0.97);e.style.fontSize=f+'px'}}
+function fitAll(){var l=document.querySelectorAll('.fit'),i;for(i=0;i<l.length;i++)fitEl(l[i])}
+(function(){var q=0;try{new MutationObserver(function(){if(!q)q=requestAnimationFrame(function(){q=0;fitAll()})}).observe(document.body,{childList:true,subtree:true});window.addEventListener('resize',fitAll)}catch(e){}})();
+
+/* ======================= zvuky (Web Audio, bez suborov) ======================= */
+var Zvuk=(function(){var ctx=null,on=true;window.__ZV={n:0,ctx:false};
+  function ac(){if(!ctx){try{var C=window.AudioContext||window.webkitAudioContext;if(C){ctx=new C();window.__ZV.ctx=true}}catch(e){}}return ctx}
+  function odomkni(){var c=ac();if(c&&c.state==='suspended'){try{c.resume()}catch(e){}}}
+  function ton(f,t0,d,typ,vol){var c=ac();if(!c||!on)return;try{if(c.state==='suspended')c.resume();var o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=typ||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.2,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.05);window.__ZV.n++}catch(e){}}
+  return {set:function(v){on=!!v},isOn:function(){return on},odomkni:odomkni,
+    ok:function(){ton(523,0,.18,'sine',.2);ton(659,.12,.18,'sine',.2);ton(784,.24,.34,'sine',.2)},
+    nie:function(){ton(330,0,.26,'sine',.12);ton(294,.2,.38,'sine',.1)},
+    tik:function(){ton(1400,0,.05,'square',.05)},
+    cink:function(f){ton(f||660,0,.3,'triangle',.12)},
+    zvon:function(){[880,1320,1760].forEach(function(f,i){ton(f,i*.12,1.1,'sine',.08)})},
+    fanfara:function(){[523,659,784,1047].forEach(function(f,i){ton(f,i*.16,.42,'sawtooth',.1)});[1047,784,523].forEach(function(f){ton(f,.7,.9,'triangle',.12)})}}})();
+function konfetyHraj(ms){try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;var cv=$('konfety');if(!cv)return;var g=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+  var farby=['#f9c33d','#d32f2f','#2e9d3a','#fff','#1e88e5'],P=[],t0=Date.now(),i;
+  function add(n){for(var j=0;j<n;j++)P.push({x:Math.random()*cv.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*4,vy:2+Math.random()*5,r:5+Math.random()*8,c:farby[Math.floor(Math.random()*farby.length)],a:Math.random()*6,va:(Math.random()-.5)*.3})}
+  add(120);(function f(){g.clearRect(0,0,cv.width,cv.height);P.forEach(function(p){p.x+=p.vx+Math.sin(p.a)*1.5;p.y+=p.vy;p.a+=p.va;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);g.restore()});
+    P=P.filter(function(p){return p.y<cv.height+30});if(Date.now()-t0<ms&&P.length<110)add(4);if(P.length)requestAnimationFrame(f);else g.clearRect(0,0,cv.width,cv.height)})()}catch(e){}}
+
 /* ======================= MOBIL (hrac) ======================= */
 function hrac(){
   var NAME='',SID='',posl=null,ME=null,RKR=null,offs=0,vz=[],odp={},spojene=true,sig='',lastP=0,lastI=0,chybaHry=false,lastNow=0,lastNowT=Date.now(),bez=false,bezCh=false;
   var BEZTXT='<div class="pasik" style="background:rgba(0,0,0,.35);font-weight:400;font-size:.85rem;opacity:.85">⏸ Centrála sa chvíľu neozýva – počkaj, hra pokračuje.</div>';
-  var app=$('app'),DID='';
+  var app=$('app'),DID='',zvQ=-1,zvE=0,tikK=-1,zvOn=true;
+  try{zvOn=localStorage.getItem('vk_zvuk')!=='0'}catch(e){}
+  Zvuk.set(zvOn);
+  var sndB=document.createElement('button');sndB.id='snd';sndB.textContent=zvOn?'🔊':'🔇';sndB.title='Zvuk';
+  sndB.onclick=function(){zvOn=!zvOn;Zvuk.set(zvOn);Zvuk.odomkni();sndB.textContent=zvOn?'🔊':'🔇';try{localStorage.setItem('vk_zvuk',zvOn?'1':'0')}catch(e){}if(zvOn)Zvuk.cink(784)};document.body.appendChild(sndB);
+  document.addEventListener('pointerdown',function(){Zvuk.odomkni()},true);
   var OBS='Toto meno je už obsadené, zvoľ iné.';
   try{DID=localStorage.getItem('vk_did')||''}catch(e){}
   if(!DID){DID=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8)+Date.now().toString(36);try{localStorage.setItem('vk_did',DID)}catch(e){}}
-  try{NAME=localStorage.getItem('vk_meno')||''}catch(e){}
+  try{NAME=(localStorage.getItem('vk_meno')||'').substring(0,24)}catch(e){}
   try{var mm=/[?&]hra=([^&#]*)/.exec(location.search);if(mm)SID=decodeURIComponent(mm[1]).trim().toLowerCase().replace(/[^a-z0-9]/g,'')}catch(e){}
   function urlHra(x){try{var q=location.search.replace(/^\?/,'').split('&').filter(function(y){return y&&y.indexOf('hra=')!==0});if(x)q.push('hra='+x);history.replaceState(null,'',location.pathname+(q.length?'?'+q.join('&'):''))}catch(e){}}
+  var POVZ=['Nevadí, aj chyby nás učia! 💪','Skoro! Ďalšia bude tvoja.','Chyba majstra chváli – ide sa ďalej!','Dôležité je zúčastniť sa – hráš skvele!','Tentoraz to nevyšlo, ale nevzdávaj sa!','Teraz už vieš správnu odpoveď 😉','Chyba je prvý krok k správnej odpovedi.','Len pokojne, ďalšia otázka môže byť tvoja! ⭐','Aj to patrí k hre – drž sa! 🎅','Nabudúce to vyjde, veríme ti!'];
+  var POCAS='Čas vypršal – nabudúce to stihneš!';
+  var HINTY={};
+  function hintPre(kl,none){if(none)return POCAS;if(HINTY[kl]===undefined)HINTY[kl]=POVZ[Math.floor(Math.random()*POVZ.length)];return HINTY[kl]}
+  function pravidla(tempo,lim){return '<div class="pravm"><b>Ako sa bodujú otázky?</b><br>Za správnu odpoveď dostaneš body – čím rýchlejšie odpovieš, tým viac (najviac 1000, pri odpovedi na poslednú chvíľu 500). Nesprávna odpoveď = 0 bodov. Rozhoduje správnosť aj rýchlosť!'+(tempo?'<br>Každý ide vlastným tempom, čas na otázku je '+(lim||'')+' s.':(lim?'<br>Čas na otázku: '+lim+' s.':''))+'</div>'}
+  function statTxt(x,N){if(!x||x.n===undefined)return '';var t='Zodpovedal(a) si '+x.n+' z '+N+', správne '+x.ok+', nesprávne '+x.bad+'.';
+    if(x.n>0)t+=(x.p>=40?'<br>Odpovedáš lepšie ako '+x.p+' % účastníkov 🎉':'<br>Poteš sa – ďalšia otázka môže byť tvoja!');return t}
+  function konecTxt(x,N){if(!x||x.n===undefined)return '';return 'Odpovedal(a) si správne na '+x.ok+' z '+N+' otázok'+(x.p>=40?' a lepšie ako '+x.p+' % účastníkov':'')+'.'}
   function now(){return Date.now()+offs}
   function KEY(){return kluc(NAME).replace(/[\t\r\n]/g,' ')}
   function KK(){return kn(KEY())}
@@ -214,7 +282,7 @@ function hrac(){
   function uvod(chyba){
     app.innerHTML='<div class="m"><div class="stred"><div class="tit">🎄 Vianočný kvíz 🎄</div>'+
     '<div class="karta">Napíš svoje meno alebo prezývku</div>'+
-    '<input id="nm" maxlength="16" autocomplete="off" placeholder="Tvoje meno" value="'+esc(NAME)+'">'+
+    '<input id="nm" maxlength="24" autocomplete="off" placeholder="Tvoje meno" value="'+esc(NAME)+'">'+
     (chyba?'<div class="pasik">'+chyba+'</div>':'')+
     '<button class="btn" id="ok">Pripojiť sa ▶</button></div></div>';
     $('ok').onclick=function(){var v=$('nm').value.trim();if(!v){return}NAME=v;try{localStorage.setItem('vk_meno',NAME)}catch(e){}pripoj()};
@@ -229,6 +297,8 @@ function hrac(){
       if(!st){kod('Hru s kódom „'+esc(SID)+'“ som nenašiel. Skontroluj kód.');return}
       if(st.now){vz=[st.now-Date.now()];offs=vz[0]}
       var p=m[pid];
+      if(p&&p.x){uvod('Toto meno nie je povolené, zvoľ iné meno.');return}
+      if(st.lk&&!(p&&p.d===DID)){uvod('Hra je zamknutá, požiadaj organizátora.');return}
       if(p&&p.d&&p.d!==DID&&now()-p.ts<25000){uvod(OBS);return}
       /* prvy zapis vyhrava: ak riadok neexistuje, zapisujeme s ignore-duplicates a overime, kto vyhral */
       return dbPut(riadok(pid,{n:NAME,ts:now(),d:DID},now()),!p).then(function(){return new Promise(function(ok){setTimeout(ok,p?600:350)})})
@@ -250,10 +320,11 @@ function hrac(){
       if(!s){posl=null;sig='';app.innerHTML='<div class="m"><div class="stred"><div class="karta velke">Hra sa skončila alebo kód nesedí.</div><button class="btn" onclick="ZMENKOD()">Zadať kód znova</button></div></div>';return}
       if(s.now){vz.push(s.now-Date.now());if(vz.length>20)vz.shift();offs=Math.max.apply(null,vz)}
       var pp=m[S+':p:'+KK()];
+      if(pp&&pp.x){bezi++;posl=null;T=null;sig='';NAME='';try{localStorage.removeItem('vk_meno')}catch(e){}uvod('Bol(a) si odobraný(á) z hry. Zvoľ iné meno.');return}
       if(pp&&pp.d&&pp.d!==DID&&now()-pp.ts<25000){bezi++;posl=null;T=null;sig='';uvod(OBS);return}
       if(s.f==='n'&&s.nsid){/* nova hra - sledujeme ju */
         SID=s.nsid;urlHra(SID);
-        posl=null;ME=null;RKR=null;odp={};T=null;sig='';vz=[];lastP=0;app.innerHTML='';return}
+        posl=null;ME=null;RKR=null;odp={};T=null;sig='';vz=[];lastP=0;zvE=0;zvQ=-1;tikK=-1;HINTY={};app.innerHTML='';return}
       if(s.now!==lastNow){lastNow=s.now;lastNowT=Date.now()}
       var bz=Date.now()-lastNowT>10000;if(bz!==bez){bez=bz;bezCh=true;sig=''}
       if(Date.now()-lastP>5000){lastP=Date.now();putP().catch(function(){lastP=0})}
@@ -261,7 +332,7 @@ function hrac(){
       if(a&&posl&&posl.f==='q'&&odp[posl.qi]===undefined&&a.a>=0)odp[posl.qi]=a.a;
       ME=m[S+':me:'+KK()]||null;RKR=m[S+':rk:'+KK()]||null;
       posl=s;
-      if(s.f==='t'||s.f==='te')tempo(s,ME,RKR&&RKR.r);else kresli();
+      if(s.f==='t'||s.f==='te')tempo(s,ME,RKR);else kresli();
     }).catch(function(){spojene=false;if(posl&&(posl.f==='t'||posl.f==='te')&&T)renderT();else kresli()}).then(function(){setTimeout(function(){poll(id)},(T&&T.view==='w')?500:(posl&&posl.f==='t'?1500:900))});
   }
   window.ZMENKOD=function(){bezi++;SID='';urlHra('');kod()};
@@ -272,11 +343,11 @@ function hrac(){
     if(!s)return;
     var pas=(spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>')+(bez?BEZTXT:'');
     var uz=(odp[s.qi]!==undefined);
-    sg=[s.f,s.qi,uz,odp[s.qi],spojene,s.f==='r'||s.f==='e'?JSON.stringify(moje()):'',s.f==='l'?(s.cnt||0):''].join('|');
+    sg=[s.f,s.qi,uz,odp[s.qi],spojene,s.f==='r'||s.f==='e'?JSON.stringify(moje()):'',s.f==='l'?(s.cnt||0)+'/'+s.m+'/'+s.lim:''].join('|');
     if(sg===sig){return}sig=sg;
-    var hl='<div class="hlava"><span>👤 '+esc(NAME)+'</span><span>';
+    var hl='<div class="hlava"><span class="fit">👤 '+esc(NAME)+'</span><span>';
     if(s.f==='w'){h='<div class="stred"><div class="velke">⏳</div><div class="karta velke">Čakáme na učiteľku…</div></div>'}
-    else if(s.f==='l'){h='<div class="stred"><div class="velke">🎄</div><div class="karta"><div class="velke">Si v hre!</div><p style="font-size:1.3rem">Pozeraj na tabuľu. Kvíz sa čoskoro začne.</p><p>Pripojených hráčov: <b>'+(s.cnt||0)+'</b></p></div></div>'}
+    else if(s.f==='l'){h='<div class="stred"><div class="velke">🎄</div><div class="karta"><div class="velke">Si v hre!</div><p style="font-size:1.3rem">Pozeraj na tabuľu. Kvíz sa čoskoro začne.</p><p>Pripojených hráčov: <b>'+(s.cnt||0)+'</b></p></div>'+pravidla(s.m==='t',s.lim)+'</div>'}
     else if(s.f==='q'){
       var tf=!!s.tf,cl='mrezka'+(tf?' tf':''),dl=0;for(var j=0;j<s.o.length;j++)if(s.o[j].length>22)dl=1;if(dl&&!tf)cl+=' dl';
       if(uz){var a=odp[s.qi];h=hl+'<span class="cas" id="cs"></span></span></div><div class="stred"><div class="mq">'+esc(s.q||s.k)+'</div><div class="karta"><div class="velke">✔ Odpoveď odoslaná</div><p style="font-size:1.3rem">Čakáme na ostatných…</p></div>'+(a!==undefined?'<div class="o '+(tf?(a===0?'o3':'o0'):'o'+a)+'" style="min-height:120px"><span class="sym">'+(tf?(a===0?'✔':'✖'):POLOHA[a])+'</span>'+esc(s.o[a])+'</div>':'')+'</div>'}
@@ -287,23 +358,25 @@ function hrac(){
     else if(s.f==='r'){var m=moje();
       if(!m){h='<div class="stred"><div class="karta velke">Tentoraz si nehral(a)</div></div>'}
       else{var ok=m.a===s.c,none=m.a<0;
-        h='<div class="stred"><div class="velke" style="font-size:4rem;text-align:center">'+(none?'⏰':ok?'🎉':'😕')+'</div><div class="karta"><div class="velke">'+(none?'Neodpovedal(a) si':ok?'Správne!':'Tentoraz nie')+'</div>'+(ok?'<p class="zlato velke">+'+m.g+' bodov</p>':'<p style="font-size:1.2rem">Správne bolo: <b>'+esc(s.o[s.c])+'</b></p>')+'<p style="font-size:1.4rem">Si na <b>'+m.r+'.</b> mieste z '+m.np+'<br>Spolu: <b>'+m.s+'</b> bodov</p></div></div>'}
+        if(zvQ!==s.qi){zvQ=s.qi;if(none||!ok)Zvuk.nie();else Zvuk.ok()}
+        h='<div class="stred"><div class="velke" style="font-size:4rem;text-align:center">'+(none?'⏰':ok?'🎉':'😕')+'</div><div class="karta"><div class="velke">'+(none?'Neodpovedal(a) si':ok?'Správne!':'Tentoraz nie')+'</div>'+(ok?'<p class="zlato velke">+'+m.g+' bodov</p>':'<p style="font-size:1.2rem">Správne bolo: <b>'+esc(s.o[s.c])+'</b></p><p class="hint">'+esc(hintPre(s.qi,none))+'</p>')+'<p style="font-size:1.3rem">'+(m.r>=1&&m.r<=3?'Si na <b>'+m.r+'.</b> mieste<br>':'')+'Spolu: <b>'+m.s+'</b> bodov</p><p class="sm">'+statTxt(m,s.n)+'</p></div></div>'}
     }
     else if(s.f==='e'){var m2=moje();
       if(!m2){h='<div class="stred"><div class="karta velke">Kvíz skončil. Ďakujeme!</div></div>'}
-      else{var med=m2.r===1?'🥇':m2.r===2?'🥈':m2.r===3?'🥉':'🎄';
-        h='<div class="stred" style="text-align:center"><div style="font-size:6rem">'+med+'</div><div class="karta"><div class="velke">'+m2.r+'. miesto z '+m2.np+'</div><p class="zlato velke">'+m2.s+' bodov</p><p>'+(m2.r<=3?'Gratulujeme, si na stupňoch víťazov!':'Skvelá hra! Vianočný duch ťa neopúšťa.')+'</p></div></div>'}}
+      else{var tp=m2.r>=1&&m2.r<=3,med=tp?(m2.r===1?'🥇':m2.r===2?'🥈':'🥉'):'🎄';
+        if(!zvE){zvE=1;if(tp){Zvuk.fanfara();konfetyHraj(6000)}else Zvuk.zvon()}
+        h='<div class="stred" style="text-align:center"><div style="font-size:6rem">'+med+'</div><div class="karta"><div class="velke">'+(tp?'Gratulujeme, si na '+m2.r+'. mieste! 🏆':'Skvelá hra, ďakujeme že si hral(a)!')+'</div><p class="zlato velke">'+m2.s+' bodov</p><p>'+konecTxt(m2,s.n)+'</p></div></div>'}}
     app.innerHTML='<div class="m">'+pas+h+'</div>';
     if(s.f==='q')tik();
   }
-  function tik(){var e=$('cs');if(!e||!posl||posl.f!=='q')return;var z=Math.max(0,Math.ceil(zostatok()));e.textContent=z}
+  function tik(){var e=$('cs');if(!e||!posl||posl.f!=='q')return;var z=Math.max(0,Math.ceil(zostatok()));e.textContent=z;if(z>=1&&z<=5&&tikK!==posl.qi*100+z&&odp[posl.qi]===undefined){tikK=posl.qi*100+z;Zvuk.tik()}}
   setInterval(function(){tik();var s=posl;if(s&&s.f==='q'&&zostatok()<=-0.5){var g=document.querySelector('.mrezka');if(g)g.classList.add('zam')}},250);
   window.ODP=function(i){var s=posl;if(!s||s.f!=='q'||odp[s.qi]!==undefined)return;if(zostatok()<-1)return;odp[s.qi]=i;sig='';kresli();
     var q=s.qi,riad=riadok(SID+':a:'+q+':'+KK(),{n:NAME,a:i,ts:now()},now());
     skusOpakovane(function(){return dbPut(riad,true)},8,800).catch(function(){})};
   /* ---------- rezim Vlastnym tempom (mobil) ---------- */
   var T=null,RK=null,lastSp=true;
-  function setF(me){T.cur=me.cur;T.fb=me.fb;T.nx=me.nx;T.view='f';T.auto=true;T.f0=Date.now();T.lbl=''}
+  function setF(me){T.snd=1;T.hint=me.fb.ok?'':hintPre('t'+me.qi,me.fb.none);T.cur=me.cur;T.fb=me.fb;T.nx=me.nx;T.view='f';T.auto=true;T.f0=Date.now();T.lbl=''}
   function adoptT(me){
     if(me.st==='e'){if(T.view!=='e'){T.qi=me.qi;T.view='e';return true}return false}
     if(me.qi>T.qi){T.qi=me.qi;T.cur=me.cur;if(me.st==='f')setF(me);else{T.view='q';T.t0=Date.now();T.chosen=undefined}return true}
@@ -312,18 +385,18 @@ function hrac(){
   function tempo(s,me,rk){
     sig='';var ch=false;
     if(!T){T={qi:-1,view:''};ch=true}
-    if(rk){var a=rk.split(',');RK=[+a[0],+a[1],+a[2]]}
+    if(rk)RK=rk;
     T.lim=s.lim;T.N=s.n;if(bezCh){bezCh=false;ch=true}
     if(me&&me.st&&adoptT(me))ch=true;
     if(s.f==='te'){T.end=true;if(T.view!=='e'){T.view='e';ch=true}}
     if(ch||!$('app').firstChild)renderT();
   }
-  function rkText(){if(!RK)return '';return RK[1]>0?('Si na '+RK[0]+'. mieste z '+RK[2]+' · '+RK[1]+' b.'):'Zatiaľ bez bodov'}
+  function rkText(){if(!RK)return '';if(RK.s<=0&&RK.n===0)return 'Zatiaľ bez bodov';return (RK.r>=1&&RK.r<=3?'Si na '+RK.r+'. mieste · ':'')+RK.s+' b. · ✔'+RK.ok+' ✖'+RK.bad}
   function renderT(){
     var pas=(spojene?'':'<div class="pasik">Spojenie sa stratilo – pripájam sa znova…</div>')+(bez?BEZTXT:''),h='',c=T.cur,i;
     lastSp=spojene;
-    var hl='<div class="hlava"><span>👤 '+esc(NAME)+'</span><span>'+(T.view==='e'||T.view===''?'':'Otázka '+(T.qi+1)+'/'+T.N)+'</span><span class="cas" id="cs"></span></div>';
-    if(T.view===''){h='<div class="stred"><div class="velke">⏳</div><div class="karta velke">Pripájam sa…</div></div>'}
+    var hl='<div class="hlava"><span class="fit">👤 '+esc(NAME)+'</span><span>'+(T.view==='e'||T.view===''?'':'Otázka '+(T.qi+1)+'/'+T.N)+'</span><span class="cas" id="cs"></span></div>';
+    if(T.view===''){h='<div class="stred"><div class="velke">⏳</div><div class="karta velke">Pripájam sa…</div>'+pravidla(true,T.lim)+'</div>'}
     else if(T.view==='q'||T.view==='w'){
       var tf=!!c.tf,dl=0,w=T.view==='w';for(i=0;i<c.o.length;i++)if(c.o[i].length>22)dl=1;
       h=hl+'<div class="tbar"><i id="tb" style="width:100%"></i></div><div class="rkl" id="rkl">'+esc(rkText())+'</div><div class="mq" style="font-size:'+(c.q.length>110?'1.05rem':c.q.length>70?'1.18rem':'1.3rem')+'">'+esc(c.q)+'</div>'+
@@ -332,10 +405,13 @@ function hrac(){
       h+='</div>'}
     else if(T.view==='f'){var f=T.fb,ok=f.ok,none=f.none;
       h=hl+'<div class="rkl" id="rkl">'+esc(rkText())+'</div><div class="mq" style="font-size:1rem;opacity:.85">'+esc(c.q)+'</div><div class="stred" style="text-align:center"><div style="font-size:4rem">'+(none?'⏰':ok?'🎉':'😕')+'</div>'+
-      '<div class="karta" onclick="TSTOP()"><div class="velke">'+(none?'Neodpovedal(a) si':ok?'Správne!':'Nesprávne')+'</div>'+(ok?'<p class="zlato velke" style="margin:.3em 0">+'+f.g+' bodov</p>':'<p style="font-size:1.2rem;margin:.4em 0">Správne bolo: <b>'+esc(c.o[f.c])+'</b></p>')+'<p style="font-size:1.05rem;margin:.4em 0 0">💡 '+esc(f.e)+'</p></div></div>'+
+      '<div class="karta" onclick="TSTOP()"><div class="velke">'+(none?'Neodpovedal(a) si':ok?'Správne!':'Nesprávne')+'</div>'+(ok?'<p class="zlato velke" style="margin:.3em 0">+'+f.g+' bodov</p>':'<p style="font-size:1.2rem;margin:.4em 0">Správne bolo: <b>'+esc(c.o[f.c])+'</b></p>'+(T.hint?'<p class="hint">'+esc(T.hint)+'</p>':''))+'<p style="font-size:1.05rem;margin:.4em 0 0">💡 '+esc(f.e)+'</p>'+(RK?'<p class="sm">'+statTxt(RK,T.N)+'</p>':'')+'</div></div>'+
       '<button class="btn" id="dalej" onclick="TDALEJ()">Ďalej ▶</button>'}
-    else{h='<div class="stred" style="text-align:center"><div style="font-size:6rem">'+(RK&&RK[1]>0&&RK[0]===1?'🥇':RK&&RK[1]>0&&RK[0]===2?'🥈':RK&&RK[1]>0&&RK[0]===3?'🥉':'🎄')+'</div><div class="karta"><div class="velke">'+(T.end?'Kvíz skončil':'Hotovo!')+'</div><p class="zlato velke" id="rkl">'+esc(rkText())+'</p><p>'+(T.end?'Ďakujeme za hru!':'Počkaj na ostatných – celkové výsledky uvidíš na veľkej obrazovke.')+'</p></div></div>'}
+    else{var tr=RK&&RK.r>=1&&RK.r<=3?RK.r:0;
+      if(T.end&&!T.esnd){T.esnd=1;if(tr){Zvuk.fanfara();konfetyHraj(6000)}else Zvuk.zvon()}else if(!T.end&&!T.dsnd){T.dsnd=1;Zvuk.zvon()}
+      h='<div class="stred" style="text-align:center"><div style="font-size:6rem">'+(tr===1?'🥇':tr===2?'🥈':tr===3?'🥉':'🎄')+'</div><div class="karta"><div class="velke">'+(T.end?(tr?'Gratulujeme, si na '+tr+'. mieste! 🏆':'Skvelá hra, ďakujeme že si hral(a)!'):'Hotovo!')+'</div><p class="zlato velke" id="rkl">'+esc(rkText())+'</p><p>'+konecTxt(RK,T.N)+'</p><p>'+(T.end?'Ďakujeme za hru!':'Počkaj na ostatných – celkové výsledky uvidíš na veľkej obrazovke.')+'</p></div></div>'}
     $('app').innerHTML='<div class="m">'+pas+h+'</div>';
+    if(T.view==='f'&&T.snd){T.snd=0;if(T.fb.ok)Zvuk.ok();else Zvuk.nie()}
   }
   function sendAns(){T.sent=Date.now();if(!T.ansI)T.ansI=uzI();
     var riad=riadok(SID+':t:'+KK(),{n:NAME,e:'a',q:T.qi,a:T.chosen,dt:T.dtms,i:T.ansI},now());dbPut(riad).catch(function(){})}
@@ -349,6 +425,7 @@ function hrac(){
     if(lastSp!==spojene){renderT();return}
     var e,z;
     if(T.view==='q'){z=T.lim-(Date.now()-T.t0)/1000;e=$('cs');if(e)e.textContent=Math.max(0,Math.ceil(z));var b=$('tb');if(b)b.style.width=Math.max(0,Math.min(100,z/T.lim*100))+'%';
+      var zi=Math.ceil(z);if(zi>=1&&zi<=5&&tikK!==T.qi*100+zi){tikK=T.qi*100+zi;Zvuk.tik()}
       if(z<=0){T.chosen=-1;T.dtms=T.lim*1000;T.view='w';T.ansI=0;renderT();sendAns()}}
     else if(T.view==='w'){if(Date.now()-T.sent>4000)sendAns()}
     else if(T.view==='f'&&T.auto){z=4-Math.floor((Date.now()-T.f0)/1000);if(z<=0){TDALEJ();return}var bb=$('dalej'),l='Ďalej ▶ ('+z+')';if(bb&&T.lbl!==l){bb.textContent=l;T.lbl=l}}
